@@ -9,6 +9,7 @@ import time
 from opentelemetry.trace import Status, StatusCode
 
 from openlit.__helpers import (
+    set_span_cost,
     append_scope_reasoning,
     apply_agent_version_attributes,
     build_system_instructions_from_messages,
@@ -386,9 +387,10 @@ def common_chat_logic(
             scope._span.set_attribute(
                 SemanticConvention.GEN_AI_TOOL_CALL_ID, ", ".join(filter(None, ids))
             )
-            scope._span.set_attribute(
-                SemanticConvention.GEN_AI_TOOL_ARGS, ", ".join(filter(None, args))
-            )
+            if capture_message_content:
+                scope._span.set_attribute(
+                    SemanticConvention.GEN_AI_TOOL_ARGS, ", ".join(filter(None, args))
+                )
 
     # Span Attributes for Cost and Tokens
     scope._span.set_attribute(
@@ -401,7 +403,7 @@ def common_chat_logic(
         SemanticConvention.GEN_AI_CLIENT_TOKEN_USAGE,
         scope._input_tokens + scope._output_tokens,
     )
-    scope._span.set_attribute(SemanticConvention.GEN_AI_USAGE_COST, cost)
+    set_span_cost(scope._span, cost)
 
     # OTel cached token attributes (set even when 0)
     if hasattr(scope, "_cache_read_input_tokens"):
@@ -490,7 +492,11 @@ def common_chat_logic(
         except Exception as e:
             logger.warning("Failed to emit inference event: %s", e, exc_info=True)
 
-    scope._span.set_status(Status(StatusCode.OK))
+    # OK is sticky in the OTel SDK: a later set_status(ERROR) is ignored.
+    # Stream failures set scope._stream_error before this runs, then
+    # handle_exception records ERROR once these attributes are written.
+    if getattr(scope, "_stream_error", None) is None:
+        scope._span.set_status(Status(StatusCode.OK))
 
     # Span status and metrics
     if not disable_metrics:
@@ -605,9 +611,10 @@ def common_generate_logic(
             scope._span.set_attribute(
                 SemanticConvention.GEN_AI_TOOL_CALL_ID, ", ".join(filter(None, ids))
             )
-            scope._span.set_attribute(
-                SemanticConvention.GEN_AI_TOOL_ARGS, ", ".join(filter(None, args))
-            )
+            if capture_message_content:
+                scope._span.set_attribute(
+                    SemanticConvention.GEN_AI_TOOL_ARGS, ", ".join(filter(None, args))
+                )
 
     # Span Attributes for Cost and Tokens
     scope._span.set_attribute(
@@ -620,7 +627,7 @@ def common_generate_logic(
         SemanticConvention.GEN_AI_CLIENT_TOKEN_USAGE,
         scope._input_tokens + scope._output_tokens,
     )
-    scope._span.set_attribute(SemanticConvention.GEN_AI_USAGE_COST, cost)
+    set_span_cost(scope._span, cost)
 
     # OTel cached token attributes (set even when 0)
     if hasattr(scope, "_cache_read_input_tokens"):
@@ -686,7 +693,11 @@ def common_generate_logic(
             except Exception as e:
                 logger.warning("Failed to emit inference event: %s", e, exc_info=True)
 
-    scope._span.set_status(Status(StatusCode.OK))
+    # OK is sticky in the OTel SDK: a later set_status(ERROR) is ignored.
+    # Stream failures set scope._stream_error before this runs, then
+    # handle_exception records ERROR once these attributes are written.
+    if getattr(scope, "_stream_error", None) is None:
+        scope._span.set_status(Status(StatusCode.OK))
 
     # Span status and metrics
     if not disable_metrics:
@@ -768,7 +779,7 @@ def common_embedding_logic(
     )
 
     # Span Attributes for Cost
-    scope._span.set_attribute(SemanticConvention.GEN_AI_USAGE_COST, cost)
+    set_span_cost(scope._span, cost)
 
     # Span Attributes for Content
     if capture_message_content:
