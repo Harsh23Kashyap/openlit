@@ -128,6 +128,11 @@ class Guard(ABC):
 
     name: str = "guard"
     phases: tuple[GuardPhase, ...] = (GuardPhase.PREFLIGHT, GuardPhase.POSTFLIGHT)
+    # Actions this guard can actually apply. ``None`` means every
+    # GuardAction is supported. Guards that cannot transform text must
+    # exclude REDACT here: accepting it would report a redaction in the
+    # pipeline result while leaving the text unchanged.
+    supported_actions: Optional[tuple[GuardAction, ...]] = None
 
     def __init__(
         self,
@@ -141,6 +146,15 @@ class Guard(ABC):
                 f"Invalid action '{action}'. Must be one of: "
                 f"{', '.join(a.value for a in GuardAction)}"
             ) from None
+        if (
+            self.supported_actions is not None
+            and self._action not in self.supported_actions
+        ):
+            raise GuardConfigError(
+                f"Guard '{self.name}' does not support action "
+                f"'{self._action.value}'. Supported actions: "
+                f"{', '.join(a.value for a in self.supported_actions)}"
+            )
         self._max_scan_length = max_scan_length
 
     @property
@@ -157,11 +171,27 @@ class Guard(ABC):
         if not self.supports_phase(phase):
             return GuardResult(guard_name=self.name)
 
-        capped = text[: self._max_scan_length] if self._max_scan_length else text
+        truncated_tail = ""
+        # Redaction transforms the text it is given, so it must see all of it:
+        # scanning only the prefix would leave matches past the cap unredacted.
+        if self._action != GuardAction.REDACT and (
+            self._max_scan_length and len(text) > self._max_scan_length
+        ):
+            capped = text[: self._max_scan_length]
+            truncated_tail = text[self._max_scan_length :]
+        else:
+            capped = text
 
         start = time.perf_counter()
         result = self.evaluate(capped)
         elapsed_ms = (time.perf_counter() - start) * 1000
+
+        # Only warn/deny guards are capped. If such a guard still returns
+        # transformed text, re-append the unscanned tail so content beyond the
+        # cap is never silently dropped.
+        transformed_text = result.transformed_text
+        if transformed_text is not None and truncated_tail:
+            transformed_text = transformed_text + truncated_tail
 
         return GuardResult(
             action=result.action,
@@ -169,7 +199,7 @@ class Guard(ABC):
             guard_name=self.name,
             classification=result.classification,
             explanation=result.explanation,
-            transformed_text=result.transformed_text,
+            transformed_text=transformed_text,
             latency_ms=round(elapsed_ms, 3),
         )
 

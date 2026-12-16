@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Callable, List, Optional, Tuple
 
-from openlit.guard._base import Guard, GuardPhase, GuardResult
+from openlit.guard._base import Guard, GuardAction, GuardPhase, GuardResult
 
 # (label, pattern, weight)  -- weight contributes to the aggregated score.
 _INJECTION_PATTERNS: List[Tuple[str, re.Pattern, float]] = []
@@ -98,6 +98,7 @@ class PromptInjection(Guard):
 
     name = "prompt_injection"
     phases = (GuardPhase.PREFLIGHT,)
+    supported_actions = (GuardAction.ALLOW, GuardAction.DENY, GuardAction.WARN)
 
     def __init__(
         self,

@@ -11,6 +11,7 @@ from typing import Callable, List, Optional, Set
 
 from openlit.guard._base import (
     Guard,
+    GuardAction,
     GuardConfigError,
     GuardPhase,
     GuardResult,
@@ -35,6 +36,7 @@ class TopicRestriction(Guard):
 
     name = "topic_restriction"
     phases = (GuardPhase.PREFLIGHT,)
+    supported_actions = (GuardAction.ALLOW, GuardAction.DENY, GuardAction.WARN)
 
     def __init__(
         self,
