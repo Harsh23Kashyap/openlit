@@ -21,34 +21,62 @@ You have the option to disable the collection of metrics if needed. By default, 
 
 Example:
 
-```python
+<CodeGroup>
+```python Python
 # Disable metrics collection
 openlit.init(disable_metrics=True)
 ```
 
-## Using an existing OTel Metrics instance
+```typescript TypeScript
+// Disable metrics collection
+openlit.init({ disableMetrics: true })
+```
+</CodeGroup>
 
-You have the flexibility to integrate your existing OpenTelemetry (OTel) Metrics instance configuration with OpenLIT. 
-If you already have an OTel Metrics instance instantiated in your application, you can pass it directly to `openlit.init(meter=meter)`. 
-This integration ensures that OpenLIT utilizes your custom OTel metrics instance settings, allowing for a unified metrics setup across your application.
+## Using an existing OTel MeterProvider
+
+If your application already configures OpenTelemetry, OpenLIT reuses it instead of creating its own.
+Set your SDK `MeterProvider` as the global provider **before** calling `openlit.init()`; OpenLIT detects it and attaches its instrumentation to that provider.
+
+`openlit.init()` does not take a `meter` argument.
+
+When an existing provider is reused, OpenLIT does not add exporters to it, so `otlp_endpoint` / `otlp_headers` have no effect. Configure exporters on your own `MeterProvider`.
 
 Example:
 
-```python
-# Instantiate an OpenTelemetry Metrics meter
-meter = ...
+<CodeGroup>
+```python Python
+import openlit
+from opentelemetry import metrics
+from opentelemetry.sdk.metrics import MeterProvider
 
-# Pass the meter to OpenLIT
-openlit.init(meter=meter)
+provider = MeterProvider(...)  # your existing configuration
+metrics.set_meter_provider(provider)
+
+# OpenLIT detects and reuses the provider above
+openlit.init()
 ```
+
+```typescript TypeScript
+import openlit from "openlit"
+import { metrics } from "@opentelemetry/api"
+import { MeterProvider } from "@opentelemetry/sdk-metrics"
+
+const provider = new MeterProvider({ /* your existing configuration */ })
+metrics.setGlobalMeterProvider(provider)
+
+// OpenLIT detects and reuses the provider above
+openlit.init()
+```
+</CodeGroup>
 
 ## Add custom resource attributes
 
 The [`OTEL_RESOURCE_ATTRIBUTES`](https://opentelemetry.io/docs/languages/sdk-configuration/general/#otel_resource_attributes) environment variable allows you to provide additional OpenTelemetry resource attributes when starting your application with OpenLIT. OpenLIT already includes some default resource attributes:
 
-- `telemetry.sdk.name: openlit`
+- `telemetry.distro.name: openlit`
 - `service.name: YOUR_SERVICE_NAME`
-- `deployment.environment: YOUR_ENVIRONMENT_NAME`
+- `deployment.environment.name: YOUR_ENVIRONMENT_NAME`
 
 You can enhance these default resource attributes by adding your own using the `OTEL_RESOURCE_ATTRIBUTES` variable. Your custom attributes will be added on top of the existing OpenLIT attributes, providing additional context to your telemetry data. Simply format your attributes as `key1=value1,key2=value2`.
 

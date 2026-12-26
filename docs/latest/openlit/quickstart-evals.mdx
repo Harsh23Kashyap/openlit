@@ -4,6 +4,10 @@ sidebarTitle: "Set Up Evals"
 description: "Score AI outputs automatically for hallucination, bias, toxicity, and more - or add your own human feedback"
 ---
 
+import Sdk2Removed from '/snippets/sdk-2-removed.mdx';
+
+<Sdk2Removed />
+
 Automated AI evaluation to assess and monitor the quality, safety, and performance of your LLM outputs across development and production environments. Open **Monitor → Evaluations** for Analytics, Evaluators, and Configuration. For evaluation types and custom evaluators, see [Evaluators](/latest/openlit/evaluations/evaluators).
 
 <video
@@ -44,7 +48,7 @@ Automated AI evaluation to assess and monitor the quality, safety, and performan
 
     <Steps>
       <Step title="Pick a judge model">
-        Go to **Evaluations → Settings**, choose a provider and model to act as the judge (OpenAI, Anthropic, Google, Mistral, and 7+ others), and add its API key from [Vault](/latest/openlit/developer-resources/vault/overview).
+        Go to **Evaluations → Settings**, choose a provider and model to act as the judge (OpenAI, Anthropic, Google, Mistral, TypeSafe Jev, and others), and add its API key from [Vault](/latest/openlit/developer-resources/vault/overview). TypeSafe Jev uses the System One API rather than chat completions. See [TypeSafe Jev judge](/latest/openlit/evaluations/evaluators#typesafe-jev-judge).
       </Step>
       <Step title="Enable evaluators">
         Switch to the **Evaluation Types** tab and turn on the evaluators you want. Hallucination, Bias, and Toxicity are enabled by default; Relevance, Coherence, Safety, and 5 others are opt-in.
